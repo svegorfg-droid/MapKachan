@@ -66,7 +66,7 @@ function draw(){
  }
 
  if(OL){ctx.imageSmoothingEnabled=true;ctx.drawImage(OL,0,0,D.w,D.h);}
- ctx.save();ctx.lineJoin='round';ctx.lineWidth=Math.max(.75,1.05/scale);ctx.strokeStyle='#263238';for(const r of pol){ctx.beginPath();r.pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();ctx.stroke();}ctx.restore();
+ // Внутренние границы регионов не показываем: OL оставляет только контуры стран и береговую линию.
  for(const rid of RAD){const r=pol[rid-1];if(r){ctx.font=Math.max(13,20/scale)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('☢️',r.c[0],r.c[1]);}}
  for(const b of D.bridges){
   if(BR.has(b.id)){ctx.font='18px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🌉',b.c[0],b.c[1]);}
