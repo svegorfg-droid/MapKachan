@@ -128,6 +128,22 @@ function draw(){
  }
  if(OL){ctx.imageSmoothingEnabled=true;ctx.drawImage(OL,0,0,D.w,D.h);}
  ctx.textAlign='center';ctx.textBaseline='middle';
+ // Подписи регионов: выводим их всегда на обзорной карте, не только при выборе.
+ const regionNames=S.rn||{};
+ for(const r of pol){
+  const label=regionNames[String(r.id)];
+  if(!label)continue;
+  const boxW=Math.max(12,r.b[2]-r.b[0]-4), boxH=Math.max(10,r.b[3]-r.b[1]-4);
+  let fs=Math.max(6,Math.min(11,boxW/Math.max(4,String(label).length*.62),boxH*.42));
+  ctx.font='bold '+fs+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.lineWidth=Math.max(.7,fs*.22);ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,.9)';ctx.fillStyle='#fff';
+  const maxChars=Math.max(3,Math.floor(boxW/(fs*.58)));
+  const words=String(label).split(/\s+/);const lines=[];let line='';
+  for(const word of words){const next=line?line+' '+word:word;if(line&&next.length>maxChars){lines.push(line);line=word;}else line=next;}
+  if(line)lines.push(line);
+  const lh=fs*1.12, start=r.c[1]-(lines.length-1)*lh/2;
+  lines.forEach((v,i)=>{ctx.strokeText(v,r.c[0],start+i*lh);ctx.fillText(v,r.c[0],start+i*lh);});
+ }
  for(const b of D.bridges){
   if(BR.has(b.id)){ctx.font='18px sans-serif';ctx.fillStyle='#000';ctx.fillText('🌉',b.c[0],b.c[1]);}
   const k='b'+b.id;
@@ -244,7 +260,7 @@ if(S.m==='menu'){
  const move=document.createElement('button');move.textContent='⚔️ Перемещение армии';move.dataset.a='army';move.onclick=()=>setAct('army');chips.appendChild(move);
 }else chips.style.display='none';
 if(S.m==='view'||S.m==='army_manage')ok.style.display='none';
-buildOutline();resize();
+if(S.m!=='army_manage')buildOutline();resize();
 setAct(S.m==='menu'?'move':S.m);
 setTimeout(()=>{fit();draw();},50);
 </script></body></html>
