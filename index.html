@@ -43,6 +43,7 @@ let dpr=devicePixelRatio||1,scale=1,ox=0,oy=0,sel=null,ACT=S.m,T=new Set(),SRC=n
 const warToggle=document.getElementById('warToggle'),marksToggle=document.getElementById('marksToggle');
 const CAP=new Set(S.cap),BR=new Set(S.br),NK=new Set(S.nk),X=new Set(S.x||[]);
 const COLM={};(S.col||[]).forEach(a=>COLM[a[0]]=a[1]);
+const OCC={},PENDING_COL={};(S.oc||[]).forEach(a=>OCC[a[0]]=a[1]);(S.pc||[]).forEach(a=>PENDING_COL[a[0]]=a[1]);
 const own=id=>S.o[id-1]||'.';
 const isSea=id=>id>NR;
 const SEAD={};(D.seas||[]).forEach(s=>SEAD[s.id]=s);
@@ -128,6 +129,8 @@ function draw(){
   path(ctx,r.pts);ctx.fillStyle=NK.has(r.id)?'#555':col(r.id);ctx.fill();
   const cm=COLM[r.id];
   if(cm!==undefined){const k=CH.indexOf(cm);ctx.save();ctx.clip();ctx.fillStyle=pat(S.cl[k]||'#000');ctx.fillRect(r.b[0],r.b[1],r.b[2]-r.b[0],r.b[3]-r.b[1]);ctx.restore();}
+  const occupier=OCC[r.id], colonizer=PENDING_COL[r.id];
+  if(occupier!==undefined||colonizer!==undefined){const marker=occupier!==undefined?occupier:colonizer;const k=CH.indexOf(marker);ctx.save();path(ctx,r.pts);ctx.clip();ctx.fillStyle=pat(S.cl[k]||'#fff');ctx.fillRect(r.b[0],r.b[1],r.b[2]-r.b[0],r.b[3]-r.b[1]);ctx.restore();}
   if(T.has(r.id)){ctx.fillStyle='rgba(255,255,0,.5)';ctx.fill();}
   if(r.id===SRC){ctx.fillStyle='rgba(0,160,255,.55)';ctx.fill();}
   if(r.id===sel){ctx.fillStyle='rgba(255,0,0,.55)';ctx.fill();}
@@ -205,7 +208,7 @@ function mkopts(src,dst){
  opts.innerHTML='';opts.style.display='flex';
  if(ACT==='army'){const m=S.my[src]||[0,0];
   opts.innerHTML='Солдат <input id="os" type="number" min="0" max="'+m[0]+'" value="'+m[0]+'"> Танков <input id="ok2" type="number" min="0" max="'+m[1]+'" value="'+m[1]+'">';
-  if(dst&&!isSea(dst)&&S.wr.includes(own(dst)))opts.innerHTML+=' Цель <select id="otk"><option value="s">солдаты</option><option value="t">танки</option></select>';}
+  if(dst&&!isSea(dst)&&(S.wr.includes(own(dst))&&OCC[dst]!==S.mc))opts.innerHTML+=' Цель <select id="otk"><option value="s">солдаты</option><option value="t">танки</option></select>';}
  else if(ACT==='ship'){const m=S.mys[src]||1;opts.innerHTML='Крейсеров <input id="on" type="number" min="1" max="'+m+'" value="1">';}
  if(!opts.innerHTML)opts.style.display='none';
  setTimeout(()=>{fit();draw();},0);
@@ -220,8 +223,8 @@ function showArmyRegion(region){
  const soldiers=a[0]|0,posts=post[0]|0,enabled=post[1]===1;
  opts.innerHTML='';opts.style.display='flex';
  const label=document.createElement('span');label.textContent='Регион '+region+': '+soldiers+' солдат · '+posts+'/3 военкомата · набор '+(posts?(enabled?'включён':'выключен'):'отсутствует');opts.appendChild(label);
- if(posts<3){const b=document.createElement('button');b.className='good';b.textContent='🏭 Построить военкомат · 400 💸';b.onclick=()=>sendArmyManage('build',region);opts.appendChild(b);}
- if(posts>0){const b=document.createElement('button');b.textContent=enabled?'⏸ Выключить набор':'▶ Включить набор';b.onclick=()=>sendArmyManage('toggle',region);opts.appendChild(b);}
+ if(posts<3&&!OCC[region]){const b=document.createElement('button');b.className='good';b.textContent='🏭 Построить военкомат · 400 💸';b.onclick=()=>sendArmyManage('build',region);opts.appendChild(b);}else if(OCC[region]){const note=document.createElement('span');note.textContent='Оккупированная территория: строительство и набор недоступны';opts.appendChild(note);}
+ if(posts>0&&!OCC[region]){const b=document.createElement('button');b.textContent=enabled?'⏸ Выключить набор':'▶ Включить набор';b.onclick=()=>sendArmyManage('toggle',region);opts.appendChild(b);}
  if(soldiers>0){const input=document.createElement('input');input.id='dismissQty';input.type='number';input.min='1';input.max=String(soldiers);input.value=String(soldiers);input.style.width='65px';opts.appendChild(input);
   const b=document.createElement('button');b.className='warn';b.textContent='🪖 Распустить';b.onclick=()=>{const q=Math.max(1,Math.min(soldiers,parseInt(input.value)||0));sendArmyManage('dismiss',region,q);};opts.appendChild(b);
   const all=document.createElement('button');all.textContent='Распустить всех';all.onclick=()=>sendArmyManage('dismiss',region,soldiers);opts.appendChild(all);
@@ -232,7 +235,7 @@ function select(k){
  if(k===null)return;
  if(ACT==='view'){sel=k;info.textContent=(typeof k==='string'?'Мост ':(k>NR?'Море ':'Регион '))+String(k).replace('b','');draw();return;}
  if(ACT==='army_manage'){
-  if(typeof k!=='number'||own(k)!==S.mc){info.textContent='Выбери свой регион.';return;}
+  if(typeof k!=='number'||(own(k)!==S.mc&&OCC[k]!==S.mc)){info.textContent='Выбери свой регион или территорию, занятую твоей армией.';return;}
   sel=k;showArmyRegion(k);draw();return;
  }
  if(TWO.includes(ACT)){
@@ -241,7 +244,7 @@ function select(k){
    else{info.textContent='Сначала выбери свой жёлтый регион с армией.';}
    return;}
   if(k===SRC){setAct(ACT);return;}
-  if(T.has(k)){sel=k;ok.disabled=false;mkopts(SRC,k);const en=!isSea(k)&&S.wr.includes(own(k));info.textContent=(en?'⚔️ Атака на регион ':'Цель: ')+k;draw();}
+  if(T.has(k)){sel=k;ok.disabled=false;mkopts(SRC,k);const en=!isSea(k)&&S.wr.includes(own(k))&&OCC[k]!==S.mc;info.textContent=(en?'⚔️ Атака на регион ':'Цель: ')+k;draw();}
   else{sel=null;ok.disabled=true;info.textContent='Сюда нельзя. Выбери жёлтый регион.';draw();}
   return;}
  if(T.has(k)){sel=k;ok.disabled=false;info.textContent=(NAMES[ACT]||'Цель')+': '+(typeof k==='string'?'мост '+k.slice(1):(k>NR?'море ':'регион ')+k);}
