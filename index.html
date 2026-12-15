@@ -52,8 +52,8 @@ function nbrs(id){
  if(isSea(id))return [...SEAD[id].n,...SEAD[id].coast];
  const r=D.regions[id-1];return [...r.n,...(r.sea||[]),...(LINKS[id]?[...LINKS[id]]:[])];
 }
-const NAMES={move:'🚶 Переход',army:'🪖 Армия',ship:'🚢 Корабль',cap:'👑 Столица',col:'🏴 Колонизация',office:'🏭 Военкомат',tank:'🛡 Танк',buyship:'➕ Крейсер',bridge:'🌉 Мост',unbridge:'🧱 Разобрать мост',bomb:'💣 Бомба',drone:'🛸 Дрон',nuke:'☢️ Ядерка'};
-const HELP={move:'Нажми на соседний регион, куда перейти (1 в день)',cap:'Нажми на свой регион: он станет столицей',col:'Нажми на свободный регион рядом с твоими (65 💸)',
+const NAMES={move:'🚶 Переход',army:'🪖 Армия',ship:'🚢 Корабль',cap:'👑 Столица',col:'🏴 Колонизация',colonize:'🏴 Колонизация',office:'🏭 Военкомат',tank:'🛡 Танк',buyship:'➕ Крейсер',bridge:'🌉 Мост',unbridge:'🧱 Разобрать мост',bomb:'💣 Бомба',drone:'🛸 Дрон',nuke:'☢️ Ядерка'};
+const HELP={move:'Нажми на соседний регион, куда перейти (1 в день)',cap:'Нажми на свой регион: он станет столицей',col:'Нажми на свободный регион рядом с твоими (65 💸)',colonize:'Нажми на жёлтый свободный регион для колонизации (65 💸)',
  office:'Нажми на свой регион: построить военкомат (400 💸)',tank:'Нажми на свой регион: купить танк (400 💸)',buyship:'Нажми на море у твоего берега: крейсер 650 💸',
  bridge:'Нажми на жёлтый круг: мост 150 💸',unbridge:'Нажми на свой мост, чтобы разобрать',bomb:'Нажми на регион или мост противника (250 💸)',drone:'Нажми на регион противника (125 💸)',
  nuke:'Нажми на регион или море противника (1500 💸 + 3 урана)',reg:'Нажми на свободный регион: он станет столицей',start:'Нажми на свободный регион: он станет столицей',
@@ -67,7 +67,7 @@ function stage1(a){
  else if(a==='prov')return (S.t||[]).slice();
  else if(a==='move'){if(S.mv||!S.me)return r;D.regions[S.me-1].n.concat(LINKS[S.me]?[...LINKS[S.me]]:[]).forEach(n=>{const o=own(n);if(o==='.'||NK.has(n))return;if(o!==S.mc&&S.cb.includes(o))return;if(S.ow&&o!==S.mc)return;r.push(n);});}
  else if(a==='cap')return ownList(true);
- else if(a==='col')return freeAdj();
+ else if(a==='col'||a==='colonize')return (S.t||[]).map(Number);
  else if(a==='office'||a==='tank')return ownList(false);
  else if(a==='buyship')return (S.so||[]).slice();
  else if(a==='army'){for(const k in S.my){if(S.my[k][0]>0||S.my[k][1]>0)r.push(+k);}}
