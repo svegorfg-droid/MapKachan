@@ -214,7 +214,7 @@ function mkopts(src,dst){
  setTimeout(()=>{fit();draw();},0);
 }
 function sendArmyManage(action, region, qty){
- const payload={m:'army_manage',t:region,action};
+ const payload={m:'army_manage',t:region,action,_initData:tg?tg.initData:''};
  if(qty!==undefined)payload.qty=qty;
  if(tg)tg.sendData(JSON.stringify(payload));else alert(JSON.stringify(payload));
 }
@@ -258,7 +258,7 @@ ok.onclick=()=>{if(sel===null)return;let d;
  else if(ACT==='bomb'&&typeof sel==='string'){d={m:'bomb',t:0,bs:+sel.slice(1)};}
  else if(typeof sel==='string'){d={m:ACT,t:+sel.slice(1)};}
  else d={m:ACT,t:sel};
- const j=JSON.stringify(d);if(tg)tg.sendData(j);else alert(j);};
+ const j=JSON.stringify({...d,_initData:tg?tg.initData:''});if(tg)tg.sendData(j);else alert(j);};
 // жесты
 const P=new Map();let moved=0;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);moved=0;});
