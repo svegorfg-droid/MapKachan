@@ -254,6 +254,28 @@ function draw(){
  ctx.font=Math.max(10,14/scale*Math.min(scale*2,1)+6)+'px sans-serif';ctx.fillStyle='#000';
  if(!HIDE_MARKS)for(const r of pol)if(CAP.has(r.id))ctx.fillText('👑',r.c[0],r.c[1]);
  for(const r of pol)if(NK.has(r.id))ctx.fillText('☢️',r.c[0],r.c[1]);
+ // На обычной карте показываем все флоты, сохраняя цвет/принадлежность страны.
+ // Раньше отрисовка была включена только в режимах флота, армии и колонизации,
+ // поэтому на обзорной карте крейсеры полностью исчезали из вида.
+ if(ACT==='view'&&!HIDE_MARKS){
+  for(const r of spol){
+   const fleets=(S.fl||{})[String(r.id)]||[];
+   if(!fleets.length)continue;
+   const gap=15, start=-(fleets.length-1)*gap/2;
+   fleets.forEach((fleet,i)=>{
+    const marker=fleet[0], count=Number(fleet[1]||0);
+    if(count<=0)return;
+    const k=CH.indexOf(marker), color=(k>=0?(S.cl||[])[k]:'#fff');
+    const x=r.c[0]+start+i*gap, y=r.c[1];
+    ctx.font='bold '+Math.min(16/scale,22)+'px sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.lineWidth=Math.max(2,3/scale);ctx.strokeStyle='#101522';
+    ctx.fillStyle=color;
+    const label='⚓'+count;
+    ctx.strokeText(label,x,y);ctx.fillText(label,x,y);
+   });
+  }
+ }
  if(ANC||ACT==='army'||ACT==='colonize'||ACT==='col')for(const r of spol){
   const n=(S.cr||{})[r.id],mine=Number((S.mys||{})[String(r.id)]||0),cargo=Number((S.myship||{})[String(r.id)]||0);
   // В режиме армии показываем именно собственный флот, а не общий счётчик
