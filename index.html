@@ -127,7 +127,12 @@ function stage2(a,src){
   }
   // Погрузка доступна только на свой крейсер у берега исходного региона.
   (D.regions[src-1]?.sea||[]).forEach(sea=>{
-   const fleet=(S.mys||{})[String(sea)]||0,cargo=(S.myship||{})[String(sea)]||0,sol=(S.my?.[String(src)]||[0,0])[0]||0;if(sol>0&&fleet>0&&cargo<fleet*21&&!r.includes(sea))r.push(sea);
+   // Морская погрузка доступна только при наличии собственного крейсера
+   // именно в этом море. Общий счётчик S.cr может включать чужой флот.
+   const fleet=Number((S.mys||{})[String(sea)]||0);
+   const cargo=Number((S.myship||{})[String(sea)]||0);
+   const sol=Number((S.my?.[String(src)]||[0,0])[0]||0);
+   if(sol>0&&fleet>0&&cargo<fleet*21&&!r.includes(sea))r.push(sea);
   });
   return r;
  }
@@ -250,12 +255,12 @@ function draw(){
  if(!HIDE_MARKS)for(const r of pol)if(CAP.has(r.id))ctx.fillText('👑',r.c[0],r.c[1]);
  for(const r of pol)if(NK.has(r.id))ctx.fillText('☢️',r.c[0],r.c[1]);
  if(ANC||ACT==='army'||ACT==='colonize'||ACT==='col')for(const r of spol){
-  const n=(S.cr||{})[r.id],mine=(S.mys||{})[String(r.id)]||0,cargo=(S.myship||{})[String(r.id)]||0;
-  // В колонизации показываем только собственные крейсеры, чтобы было
-  // понятно, какое море открывает доступ к колонизации.
-  if((ACT==='colonize'||ACT==='col')&&!mine)continue;
+  const n=(S.cr||{})[r.id],mine=Number((S.mys||{})[String(r.id)]||0),cargo=Number((S.myship||{})[String(r.id)]||0);
+  // В режиме армии показываем именно собственный флот, а не общий счётчик
+  // крейсеров всех стран. Это исключает ложное впечатление, что здесь есть свой корабль.
+  if((ACT==='colonize'||ACT==='col'||ACT==='army')&&!mine)continue;
   ctx.font='bold '+Math.min(16/scale,22)+'px sans-serif';ctx.fillStyle='#fff';
-  ctx.fillText((ACT==='colonize'||ACT==='col'?'⚓'+mine:'⚓'+(n?n:'')),r.c[0],r.c[1]);
+  ctx.fillText((ACT==='colonize'||ACT==='col'||ACT==='army'?'⚓'+mine:'⚓'+(n?n:'')),r.c[0],r.c[1]);
   if((ACT==='army'||ACT==='colonize'||ACT==='col')&&mine>0&&cargo>0){
    ctx.fillStyle='#ffe28a';ctx.fillText('🪖'+cargo,r.c[0],r.c[1]+18);
   }
