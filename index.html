@@ -49,6 +49,8 @@ const isSea=id=>id>NR;
 const SEAD={};(D.seas||[]).forEach(s=>SEAD[s.id]=s);
 // У каждого из восьми мест строится только одно соединение между берегами.
 function bridgeLink(b,visualFallback=false){
+ const saved=(S.brl||{})[String(b.id)];
+ if(Array.isArray(saved)&&saved.length===2&&D.regions[saved[0]-1]&&D.regions[saved[1]-1])return saved;
  const pairs=(b.links||[]).filter(v=>Array.isArray(v)&&v.length===2);
  const candidates=pairs.length?pairs:(visualFallback?(b.regions||[]).flatMap((a,i)=>(b.regions||[]).slice(i+1).map(c=>[a,c])):[]);
  if(!candidates.length)return null;
