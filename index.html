@@ -114,8 +114,9 @@ function stage2(a,src){
  }
  if(a==='army'){
   // Используем серверный список допустимых направлений, а не только локальные соседи карты.
+  const hasServerTargets=!!(S.am||S.aa);
   const serverTargets=[...(S.am?.[String(src)]||[]),...(S.aa?.[String(src)]||[])].map(Number);
-  if(serverTargets.length){
+  if(hasServerTargets){
    serverTargets.forEach(n=>{if(!NK.has(n)&&!isSea(n)&&!r.includes(n))r.push(n);});
   }else{
    (D.regions[src-1]?.n||[]).forEach(n=>{
@@ -279,7 +280,7 @@ function pick(px,py){const x=(px-ox)/scale,y=(py-oy)/scale;
  for(const r of pol)if(x>=r.b[0]&&x<=r.b[2]&&y>=r.b[1]&&y<=r.b[3]&&inPoly(x,y,r.pts))return r.id;
  if(['ship','buyship','nuke','army'].includes(ACT))for(const r of spol)if(inPoly(x,y,r.pts))return r.id;return null;}
 const TWO=['army','ship'];
-function setAct(a){ACT=a;sel=null;SRC=null;ok.disabled=true;opts.style.display='none';opts.innerHTML='';T=new Set(stage1(a));
+function setAct(a){ACT=a;sel=null;SRC=null;ok.disabled=true;ok.style.display=(S.m==='army_manage'&&a!=='army')?'none':'';opts.style.display='none';opts.innerHTML='';T=new Set(stage1(a));
  let t=HELP[a]||'Выбери цель';
  if(a==='move'&&S.mv)t='Сегодня ты уже ходил. Следующий переход в следующий игровой день.';
  else if(a==='army')t='Выбери регион с армией или море с солдатами на борту. Затем выбери цель и нажми «Подтвердить».';
@@ -391,7 +392,7 @@ if(S.m==='menu'){
  const b=document.createElement('button');b.textContent='🪖 Военкоматы и роспуск';b.dataset.a='army_manage';b.className='on';b.onclick=()=>setAct('army_manage');chips.appendChild(b);
  const move=document.createElement('button');move.textContent='⚔️ Перемещение армии';move.dataset.a='army';move.onclick=()=>setAct('army');chips.appendChild(move);
 }else chips.style.display='none';
-if(S.m==='view'||S.m==='army_manage')ok.style.display='none';
+if(S.m==='view')ok.style.display='none';
 if(S.m!=='army_manage')buildOutline();resize();
 setAct(S.m==='menu'?'move':S.m);
 setTimeout(()=>{fit();draw();},50);
