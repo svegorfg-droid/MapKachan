@@ -88,9 +88,12 @@ function stage1(a){
  else if(a==='col'||a==='colonize')return (S.t||[]).map(Number);
  else if(a==='office'||a==='tank')return ownList(false);
  else if(a==='buyship')return (S.t||[]).map(Number);
- else if(a==='army'){for(const k in S.my){if(S.my[k][0]>0||S.my[k][1]>0)r.push(+k);}}
+ else if(a==='army'){
+  for(const k in S.my){if(S.my[k][0]>0||S.my[k][1]>0)r.push(+k);}
+  for(const k in (S.myship||{})){if((S.myship[k]|0)>0)r.push(+k);}
+ }
  else if(a==='army_manage')return ownList(false);
- else if(a==='ship'){for(const k in S.mys){if(S.mys[k]>0)r.push(+k);}}
+ else if(a==='ship'){const fleets=S.mys||{};if(Object.keys(fleets).length){for(const k in fleets){if(fleets[k]>0)r.push(+k);}}else return (S.t||[]).map(Number);}
  else if(a==='bridge')return (S.bs||[]).map(b=>'b'+b);
  else if(a==='unbridge')return (S.mybr||[]).map(b=>'b'+b);
  else if(a==='bomb')return enemyLand();
@@ -101,10 +104,35 @@ function stage1(a){
 }
 function stage2(a,src){
  const r=[];
- if(a==='ship'){SEAD[src].n.forEach(n=>r.push(n));return r;}
+ if(a==='ship'){(SEAD[src]?.n||[]).forEach(n=>r.push(n));return r;}
+ if(a==='army'&&isSea(src)){
+  (SEAD[src]?.coast||[]).forEach(n=>{
+   if(NK.has(n)||OCC[n]!==undefined)return;
+   if(own(n)===S.mc)r.push(n);
+  });
+  return r;
+ }
+ if(a==='army'){
+  // Используем серверный список допустимых направлений, а не только локальные соседи карты.
+  const serverTargets=[...(S.am?.[String(src)]||[]),...(S.aa?.[String(src)]||[])].map(Number);
+  if(serverTargets.length){
+   serverTargets.forEach(n=>{if(!NK.has(n)&&!isSea(n)&&!r.includes(n))r.push(n);});
+  }else{
+   (D.regions[src-1]?.n||[]).forEach(n=>{
+    if(NK.has(n))return;
+    const o=own(n);if(o===S.mc||S.wr.includes(o))r.push(n);
+   });
+   (LINKS[src]?[...LINKS[src]]:[]).forEach(n=>{const o=own(n);if(!NK.has(n)&&(o===S.mc||S.wr.includes(o)))r.push(n);});
+  }
+  // Погрузка доступна только на свой крейсер у берега исходного региона.
+  (D.regions[src-1]?.sea||[]).forEach(sea=>{
+   const fleet=(S.mys||{})[String(sea)]||0,cargo=(S.myship||{})[String(sea)]||0,sol=(S.my?.[String(src)]||[0,0])[0]||0;if(sol>0&&fleet>0&&cargo<fleet*21&&!r.includes(sea))r.push(sea);
+  });
+  return r;
+ }
  nbrs(src).forEach(n=>{
   if(NK.has(n))return;
-  if(isSea(n)){if(!isSea(src)&&(S.cr[n]||0)>0&&S.mys[n]!==undefined)r.push(n);else if(isSea(src))return;else if(S.mys[n]!==undefined)r.push(n);return;}
+  if(isSea(n)){if(!isSea(src)&&(S.cr[n]||0)>0&&(S.mys||{})[String(n)]!==undefined)r.push(n);return;}
   const o=own(n);
   if(o===S.mc||S.wr.includes(o))r.push(n);
  });
@@ -220,7 +248,7 @@ function draw(){
  ctx.font=Math.max(10,14/scale*Math.min(scale*2,1)+6)+'px sans-serif';ctx.fillStyle='#000';
  if(!HIDE_MARKS)for(const r of pol)if(CAP.has(r.id))ctx.fillText('👑',r.c[0],r.c[1]);
  for(const r of pol)if(NK.has(r.id))ctx.fillText('☢️',r.c[0],r.c[1]);
- if(ANC)for(const r of spol){const n=S.cr[r.id];ctx.font='bold '+Math.min(16/scale,22)+'px sans-serif';ctx.fillStyle='#fff';ctx.fillText('⚓'+(n?n:''),r.c[0],r.c[1]);}
+ if(ANC||ACT==='army')for(const r of spol){const n=(S.cr||{})[r.id],mine=(S.mys||{})[String(r.id)]||0,cargo=(S.myship||{})[String(r.id)]||0;ctx.font='bold '+Math.min(16/scale,22)+'px sans-serif';ctx.fillStyle='#fff';ctx.fillText('⚓'+(n?n:''),r.c[0],r.c[1]);if(ACT==='army'&&mine>0&&cargo>0){ctx.fillStyle='#ffe28a';ctx.fillText('🪖'+cargo,r.c[0],r.c[1]+18);}}
  if(scale>=0.7){const fs=Math.min(11/scale,14);ctx.font='bold '+fs+'px sans-serif';ctx.lineWidth=fs/5;ctx.lineJoin='round';
   const list=Object.assign({},S.ar);
   const troopMarks=[];
@@ -254,19 +282,31 @@ const TWO=['army','ship'];
 function setAct(a){ACT=a;sel=null;SRC=null;ok.disabled=true;opts.style.display='none';opts.innerHTML='';T=new Set(stage1(a));
  let t=HELP[a]||'Выбери цель';
  if(a==='move'&&S.mv)t='Сегодня ты уже ходил. Следующий переход в следующий игровой день.';
- else if(a==='army')t='Выбери свой регион (или море) с армией';
+ else if(a==='army')t='Выбери регион с армией или море с солдатами на борту. Затем выбери цель и нажми «Подтвердить».';
  else if(a==='army_manage')t='Нажми на свой регион, чтобы управлять военкоматами и распускать солдат';
  else if(a==='ship')t='Выбери море с твоим крейсером';
- if(S.m==='menu'&&a!=='view'&&T.size===0&&!t.startsWith('Сегодня'))t='Сейчас подходящих целей нет.';
+ if(S.m==='menu'&&a!=='view'&&a!=='colonize'&&a!=='col'&&T.size===0&&!t.startsWith('Сегодня'))t='Сейчас подходящих целей нет.';
+ if((a==='colonize'||a==='col')&&T.size===0)t='';
  info.textContent=t;
  chips.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.a===a));
  draw();}
 function mkopts(src,dst){
  opts.innerHTML='';opts.style.display='flex';
- if(ACT==='army'){const m=S.my[src]||[0,0];
-  opts.innerHTML='Солдат <input id="os" type="number" min="0" max="'+m[0]+'" value="'+m[0]+'"> Танков <input id="ok2" type="number" min="0" max="'+m[1]+'" value="'+m[1]+'">';
-  if(dst&&!isSea(dst)&&(S.wr.includes(own(dst))&&OCC[dst]!==S.mc))opts.innerHTML+=' Цель <select id="otk"><option value="s">солдаты</option><option value="t">танки</option></select>';}
- else if(ACT==='ship'){const m=S.mys[src]||1;opts.innerHTML='Крейсеров <input id="on" type="number" min="1" max="'+m+'" value="1">';}
+ if(ACT==='army'){
+  const naval=isSea(src)||isSea(dst);
+  const m=isSea(src)?[(S.myship||{})[String(src)]||0,0]:(S.my[src]||[0,0]);
+  if(naval){
+   opts.innerHTML='Солдат <input id="os" type="number" min="1" max="'+m[0]+'" value="'+m[0]+'">';
+   if(!isSea(src)&&isSea(dst)){
+    const fleet=(S.mys||{})[String(dst)]||0,cargo=(S.myship||{})[String(dst)]||0,free=Math.max(0,fleet*21-cargo);
+    opts.innerHTML+=' <span>Свободно мест: '+free+'</span>';
+   }
+  }else{
+   opts.innerHTML='Солдат <input id="os" type="number" min="0" max="'+m[0]+'" value="'+m[0]+'"> Танков <input id="ok2" type="number" min="0" max="'+m[1]+'" value="'+m[1]+'">';
+  }
+  if(dst&&!isSea(dst)&&(S.wr.includes(own(dst))&&OCC[dst]!==S.mc))opts.innerHTML+=' Цель <select id="otk"><option value="s">солдаты</option><option value="t">танки</option></select>';
+ }
+ else if(ACT==='ship'){const m=(S.mys||{})[String(src)]||1;opts.innerHTML='Крейсеров <input id="on" type="number" min="1" max="'+m+'" value="1">';}
  if(!opts.innerHTML)opts.style.display='none';
  setTimeout(()=>{fit();draw();},0);
 }
@@ -295,13 +335,16 @@ function select(k){
   if(typeof k!=='number'||(own(k)!==S.mc&&OCC[k]!==S.mc)){info.textContent='Выбери свой регион или территорию, занятую твоей армией.';return;}
   sel=k;showArmyRegion(k);draw();return;
  }
+ if(ACT==='ship'&&Object.keys(S.mys||{}).length===0){
+  sel=k;ok.disabled=false;info.textContent='Выбрано море '+k+'. Нажми «Подтвердить», чтобы выбрать море для первой покупки крейсера.';draw();return;
+ }
  if(TWO.includes(ACT)){
   if(SRC===null){
-   if(T.has(k)){SRC=k;T=new Set(stage2(ACT,k));sel=null;ok.disabled=true;mkopts(k,null);info.textContent=(isSea(k)?'Море ':'Регион ')+k+': теперь выбери, куда идти или кого атаковать';draw();}
+   if(T.has(k)){SRC=k;T=new Set(stage2(ACT,k));sel=null;ok.disabled=true;mkopts(k,null);info.textContent=(isSea(k)?'Флот в море ':'Армия в регионе ')+k+': теперь выбери цель, затем нажми «Подтвердить».';draw();}
    else{info.textContent='Сначала выбери свой жёлтый регион с армией.';}
    return;}
   if(k===SRC){setAct(ACT);return;}
-  if(T.has(k)){sel=k;ok.disabled=false;mkopts(SRC,k);const en=!isSea(k)&&S.wr.includes(own(k))&&OCC[k]!==S.mc;info.textContent=(en?'⚔️ Атака на регион ':'Цель: ')+k;draw();}
+  if(T.has(k)){sel=k;ok.disabled=false;mkopts(SRC,k);const en=!isSea(k)&&S.wr.includes(own(k))&&OCC[k]!==S.mc;info.textContent=(ACT==='army'&&isSea(SRC)?'Высадка в регион ':ACT==='army'&&isSea(k)?'Погрузка на флот в море ':en?'⚔️ Атака на регион ':'Цель: ')+k+' — нажми «Подтвердить».';draw();}
   else{sel=null;ok.disabled=true;info.textContent='Сюда нельзя. Выбери жёлтый регион.';draw();}
   return;}
  if(T.has(k)){sel=k;ok.disabled=false;info.textContent=(NAMES[ACT]||'Цель')+': '+(typeof k==='string'?'мост '+k.slice(1):(k>NR?'море ':'регион ')+k);}
