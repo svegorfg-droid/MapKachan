@@ -114,8 +114,9 @@ function stage2(a,src){
  }
  if(a==='army'){
   // Используем серверный список допустимых направлений, а не только локальные соседи карты.
-  const hasServerTargets=!!(S.am||S.aa);
   const serverTargets=[...(S.am?.[String(src)]||[]),...(S.aa?.[String(src)]||[])].map(Number);
+  // Если сервер прислал пустые списки, используем локально известные соседние регионы.
+  const hasServerTargets=serverTargets.length>0;
   if(hasServerTargets){
    serverTargets.forEach(n=>{if(!NK.has(n)&&!isSea(n)&&!r.includes(n))r.push(n);});
   }else{
