@@ -307,7 +307,15 @@ function draw(){
    }else if(tk>0){ctx.strokeStyle='#fff';ctx.strokeText(tk,pos[0],pos[1]);ctx.fillStyle='#d00000';ctx.fillText(tk,pos[0],pos[1]);}
    else{ctx.strokeStyle='#fff';ctx.strokeText(s,pos[0],pos[1]);ctx.fillStyle='#000';ctx.fillText(s,pos[0],pos[1]);}
   }
-  if(SEA_ON)for(const k in S.sar){const r=SEAD[k];if(!r)continue;const s=S.sar[k][0]|0,tk=S.sar[k][1]|0;ctx.strokeStyle='#fff';ctx.fillStyle='#000';ctx.strokeText(s+(tk?'+'+tk+'т':''),r.c[0],r.c[1]+fs*1.4);ctx.fillText(s+(tk?'+'+tk+'т':''),r.c[0],r.c[1]+fs*1.4);}
+  if(SEA_ON)for(const k in S.sar){const r=SEAD[k];if(!r)continue;const s=S.sar[k][0]|0,tk=S.sar[k][1]|0;
+  // Подпись солдат на крейсере делаем компактнее и без жирного начертания.
+  const shipLabel=s+(tk?'+'+tk+'т':'');
+  ctx.font='normal '+Math.max(7,Math.min(9/scale,10))+'px sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=1.2;
+  ctx.strokeStyle='rgba(255,255,255,.85)';ctx.fillStyle='#101522';
+  ctx.strokeText(shipLabel,r.c[0],r.c[1]+Math.max(10,fs*1.15));
+  ctx.fillText(shipLabel,r.c[0],r.c[1]+Math.max(10,fs*1.15));
+ }
  }
  if(!HIDE_MARKS&&S.me){const r=pol[S.me-1];if(r){ctx.font='16px sans-serif';ctx.fillStyle='#000';ctx.fillText('📍',r.c[0],r.c[1]-8);}}
 }
