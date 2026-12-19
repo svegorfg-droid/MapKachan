@@ -47,7 +47,22 @@ const OCC={},PENDING_COL={};(S.oc||[]).forEach(a=>OCC[a[0]]=a[1]);(S.pc||[]).for
 const own=id=>S.o[id-1]||'.';
 const isSea=id=>id>NR;
 const SEAD={};(D.seas||[]).forEach(s=>SEAD[s.id]=s);
-const LINKS={};(D.bridges||[]).forEach(b=>{if(BR.has(b.id))b.links.forEach(([a,c])=>{(LINKS[a]=LINKS[a]||new Set()).add(c);(LINKS[c]=LINKS[c]||new Set()).add(a);});});
+// У каждого из восьми мест строится только одно соединение между берегами.
+function bridgeLink(b,visualFallback=false){
+ const pairs=(b.links||[]).filter(v=>Array.isArray(v)&&v.length===2);
+ const candidates=pairs.length?pairs:(visualFallback?(b.regions||[]).flatMap((a,i)=>(b.regions||[]).slice(i+1).map(c=>[a,c])):[]);
+ if(!candidates.length)return null;
+ const bc=b.c||[0,0];
+ let best=null,bestDist=Infinity;
+ for(const pair of candidates){
+  const a=D.regions[pair[0]-1],c=D.regions[pair[1]-1];if(!a||!c)continue;
+  const mx=(a.c[0]+c.c[0])/2,my=(a.c[1]+c.c[1])/2;
+  const dist=(mx-bc[0])**2+(my-bc[1])**2;
+  if(dist<bestDist){bestDist=dist;best=pair;}
+ }
+ return best;
+}
+const LINKS={};(D.bridges||[]).forEach(b=>{if(BR.has(b.id)){const pair=bridgeLink(b);if(pair){const [a,c]=pair;(LINKS[a]=LINKS[a]||new Set()).add(c);(LINKS[c]=LINKS[c]||new Set()).add(a);}}});
 function nbrs(id){
  if(isSea(id))return [...SEAD[id].n,...SEAD[id].coast];
  const r=D.regions[id-1];return [...r.n,...(r.sea||[]),...(LINKS[id]?[...LINKS[id]]:[])];
@@ -166,18 +181,17 @@ function draw(){
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
   for(const b of D.bridges){
    if(!BR.has(b.id))continue;
-   for(const [aId,cId] of (b.links||[])){
-    const a=pol[aId-1],z=pol[cId-1];if(!a||!z)continue;
-    const dx=z.c[0]-a.c[0],dy=z.c[1]-a.c[1],len=Math.hypot(dx,dy);if(len<2)continue;
-    const inset=Math.min(9,len*.12),ux=dx/len,uy=dy/len;
-    const x1=a.c[0]+ux*inset,y1=a.c[1]+uy*inset,x2=z.c[0]-ux*inset,y2=z.c[1]-uy*inset;
-    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
-    ctx.setLineDash([]);ctx.lineWidth=Math.max(3,5/scale);ctx.strokeStyle='rgba(20,25,30,.82)';ctx.stroke();
-    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
-    ctx.lineWidth=Math.max(1.5,2.4/scale);ctx.strokeStyle='#e7c45a';ctx.stroke();
-    const dot=Math.max(2.2,3.2/scale);ctx.fillStyle='#ffe28a';
-    for(const [x,y] of [[x1,y1],[x2,y2]]){ctx.beginPath();ctx.arc(x,y,dot,0,Math.PI*2);ctx.fill();}
-   }
+   const pair=bridgeLink(b,true);if(!pair)continue;
+   const [aId,cId]=pair,a=pol[aId-1],z=pol[cId-1];if(!a||!z)continue;
+   const dx=z.c[0]-a.c[0],dy=z.c[1]-a.c[1],len=Math.hypot(dx,dy);if(len<2)continue;
+   const inset=Math.min(9,len*.12),ux=dx/len,uy=dy/len;
+   const x1=a.c[0]+ux*inset,y1=a.c[1]+uy*inset,x2=z.c[0]-ux*inset,y2=z.c[1]-uy*inset;
+   ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+   ctx.setLineDash([]);ctx.lineWidth=Math.max(3,5/scale);ctx.strokeStyle='rgba(20,25,30,.82)';ctx.stroke();
+   ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+   ctx.lineWidth=Math.max(1.5,2.4/scale);ctx.strokeStyle='#e7c45a';ctx.stroke();
+   const dot=Math.max(2.2,3.2/scale);ctx.fillStyle='#ffe28a';
+   for(const [x,y] of [[x1,y1],[x2,y2]]){ctx.beginPath();ctx.arc(x,y,dot,0,Math.PI*2);ctx.fill();}
   }
   ctx.restore();
  }
