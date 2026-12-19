@@ -55,7 +55,8 @@ function nbrs(id){
 const NAMES={move:'🚶 Переход',army:'🪖 Армия',ship:'🚢 Корабль',cap:'👑 Столица',col:'🏴 Колонизация',colonize:'🏴 Колонизация',office:'🏭 Военкомат',tank:'🛡 Танк',buyship:'➕ Крейсер',bridge:'🌉 Мост',unbridge:'🧱 Разобрать мост',bomb:'💣 Бомба',drone:'🛸 Дрон',nuke:'☢️ Ядерка'};
 const HELP={move:'Нажми на соседний регион, куда перейти (1 в день)',cap:'Нажми на свой регион: он станет столицей',col:'Нажми на свободный регион рядом с твоими (65 💸)',colonize:'Нажми на жёлтый свободный регион для колонизации (65 💸)',
  office:'Нажми на свой регион: построить военкомат (400 💸)',tank:'Нажми на свой регион: купить танк (400 💸)',buyship:'Нажми на море у твоего берега: крейсер 700 💸',
- bridge:'Нажми на жёлтый круг: мост 150 💸',unbridge:'Нажми на свой мост, чтобы разобрать',bomb:'Нажми на регион или мост противника (250 💸)',drone:'Нажми на регион противника (125 💸)',
+ bridge:'Нажми на жёлтый круг: мост 150 💸',unbridge:'Нажми на свой мост, чтобы разобрать',bomb:'Нажми на соседний регион противника, затем выбери тип здания для уничтожения (250 💸)'
+ ,bomb_recruit:'Нажми на регион, где находится военкомат противника',drone:'Нажми на регион противника (125 💸)',
  nuke:'Нажми на регион или море противника (1500 💸 + 3 урана)',reg:'Нажми на свободный регион: он станет столицей',start:'Нажми на свободный регион: он станет столицей',
  prov:'Выбери провинцию восстания',view:'Нажми на регион, чтобы увидеть номер'};
 function freeAdj(){const r=[];for(let i=1;i<=NR;i++)if(own(i)==='.'&&!X.has(i)&&!NK.has(i)&&D.regions[i-1].n.some(n=>own(n)===S.mc))r.push(i);return r;}
@@ -75,7 +76,8 @@ function stage1(a){
  else if(a==='ship'){for(const k in S.mys){if(S.mys[k]>0)r.push(+k);}}
  else if(a==='bridge')return (S.bs||[]).map(b=>'b'+b);
  else if(a==='unbridge')return (S.mybr||[]).map(b=>'b'+b);
- else if(a==='bomb')return enemyLand().concat((S.ebr||[]).map(b=>'b'+b));
+ else if(a==='bomb')return enemyLand();
+ else if(a==='bomb_recruit')return (S.t||[]).map(Number);
  else if(a==='drone')return enemyLand();
  else if(a==='nuke'){return enemyLand().concat((D.seas||[]).map(s=>s.id));}
  return r;
@@ -294,7 +296,6 @@ ok.onclick=()=>{if(sel===null)return;let d;
  const num=id=>{const e=document.getElementById(id);return e?Math.max(0,parseInt(e.value)||0):0;};
  if(ACT==='army'){d={m:'army',a:SRC,t:sel,s:num('os'),k:num('ok2'),tk:(document.getElementById('otk')||{value:'s'}).value};}
  else if(ACT==='ship'){d={m:'ship',a:SRC,t:sel,n:num('on')||1};}
- else if(ACT==='bomb'&&typeof sel==='string'){d={m:'bomb',t:0,bs:+sel.slice(1)};}
  else if(typeof sel==='string'){d={m:ACT,t:+sel.slice(1)};}
  else d={m:ACT,t:sel};
  const j=JSON.stringify({...d,_initData:tg?tg.initData:'',_auth:S.auth||''});if(tg)tg.sendData(j);else alert(j);};
