@@ -196,7 +196,9 @@ function draw(){
   if(cm!==undefined){const k=CH.indexOf(cm);ctx.save();ctx.clip();ctx.fillStyle=pat(S.cl[k]||'#000');ctx.fillRect(r.b[0],r.b[1],r.b[2]-r.b[0],r.b[3]-r.b[1]);ctx.restore();}
   const occupier=OCC[r.id], colonizer=PENDING_COL[r.id];
   if(occupier!==undefined||colonizer!==undefined){const marker=occupier!==undefined?occupier:colonizer;const k=CH.indexOf(marker);ctx.save();path(ctx,r.pts);ctx.clip();ctx.fillStyle=pat(S.cl[k]||'#fff');ctx.fillRect(r.b[0],r.b[1],r.b[2]-r.b[0],r.b[3]-r.b[1]);ctx.restore();}
-  if(T.has(r.id)){ctx.fillStyle='rgba(255,255,0,.5)';ctx.fill();}
+  // В режиме дронов жёлтым показываем весь путь до трёх переходов;
+  // выбирать целью при этом по-прежнему можно только регионы из S.t.
+  if(T.has(r.id)||(ACT==='drone'&&(S.hl||[]).includes(r.id))){ctx.fillStyle='rgba(255,255,0,.5)';ctx.fill();}
   if(r.id===SRC){ctx.fillStyle='rgba(0,160,255,.55)';ctx.fill();}
   if(r.id===sel){ctx.fillStyle='rgba(255,0,0,.55)';ctx.fill();}
   ctx.lineWidth=Math.max(.4,1/scale*.6);ctx.strokeStyle=darken(col(r.id),.7);ctx.stroke();
