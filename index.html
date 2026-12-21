@@ -125,8 +125,9 @@ function stage2(a,src){
  if(a==='ship'){(SEAD[src]?.n||[]).forEach(n=>r.push(n));return r;}
  if(a==='army'&&isSea(src)){
   (SEAD[src]?.coast||[]).forEach(n=>{
-   if(NK.has(n)||OCC[n]!==undefined)return;
-   if(own(n)===S.mc)r.push(n);
+   if(NK.has(n))return;
+   const controller=OCC[n]!==undefined?OCC[n]:own(n);
+   if(controller===S.mc||S.wr.includes(controller))r.push(n);
   });
   return r;
  }
@@ -285,49 +286,22 @@ function draw(){
  ctx.font=Math.max(10,14/scale*Math.min(scale*2,1)+6)+'px sans-serif';ctx.fillStyle='#000';
  if(!HIDE_MARKS)for(const r of pol)if(CAP.has(r.id))ctx.fillText('👑',r.c[0],r.c[1]);
  for(const r of pol)if(NK.has(r.id))ctx.fillText('☢️',r.c[0],r.c[1]);
- // На обычной карте показываем все флоты, сохраняя цвет/принадлежность страны.
- // Раньше отрисовка была включена только в режимах флота, армии и колонизации,
- // поэтому на обзорной карте крейсеры полностью исчезали из вида.
+ // На обзорной карте показываем флот отдельными значками кораблей, без числового счётчика.
  if(ACT==='view'&&!HIDE_MARKS){
   for(const r of spol){
    const fleets=(S.fl||{})[String(r.id)]||[];
    if(!fleets.length)continue;
-   const gap=15, start=-(fleets.length-1)*gap/2;
-   fleets.forEach((fleet,i)=>{
-    const marker=fleet[0], count=Number(fleet[1]||0);
-    if(count<=0)return;
+   let slot=0;
+   fleets.forEach(fleet=>{
+    const marker=fleet[0], count=Math.max(0,Number(fleet[1]||0));
+    if(!count)return;
+    const visible=count, total=fleets.reduce((a,f)=>a+Math.max(0,Number(f[1]||0)),0);
     const k=CH.indexOf(marker), color=(k>=0?(S.cl||[])[k]:'#fff');
-    const x=r.c[0]+start+i*gap, y=r.c[1];
-    // При сильном приближении флаг заменяет счётчик на самом корабле.
-    // Размер задан в экранных пикселях, поэтому флаг остаётся различимым
-    // при любом масштабе. После загрузки изображения карта перерисовывается.
-    let flagDrawn=false;
-    if(scale>=1.8666666667){
-     const flagUrl=(S.fg||{})[marker];
-     if(flagUrl){
-      let flagImg=FLAG_IMGS[marker];
-      if(!flagImg){
-       flagImg=new Image();
-       flagImg.onload=()=>draw();
-       flagImg.src=flagUrl;
-       FLAG_IMGS[marker]=flagImg;
-      }
-      if(flagImg.complete&&flagImg.naturalWidth){
-       const fw=28/scale,fh=18/scale,fx=x-fw/2,fy=y-fh/2;
-       ctx.save();ctx.fillStyle='#fff';ctx.fillRect(fx-1/scale,fy-1/scale,fw+2/scale,fh+2/scale);
-       ctx.drawImage(flagImg,fx,fy,fw,fh);ctx.restore();
-       flagDrawn=true;
-      }
-     }
-    }
-    // Пока флаг загружается или если его нет, показываем прежнюю подпись.
-    if(!flagDrawn){
-     ctx.font='bold '+Math.min(16/scale,22)+'px sans-serif';
-     ctx.textAlign='center';ctx.textBaseline='middle';
-     ctx.lineWidth=Math.max(2,3/scale);ctx.strokeStyle='#101522';
-     ctx.fillStyle=color;
-     const label='⚓'+count;
-     ctx.strokeText(label,x,y);ctx.fillText(label,x,y);
+    for(let i=0;i<visible;i++,slot++){
+     const gap=Math.min(12,90/Math.max(1,total))/scale, iconPx=Math.max(5,Math.min(15,90/Math.max(1,total)*.9)), x=r.c[0]-(total-1)*gap/2+slot*gap, y=r.c[1];
+     ctx.save();ctx.font='bold '+(iconPx/scale)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+     ctx.lineWidth=Math.max(1.2,2/scale);ctx.strokeStyle='#10243a';ctx.strokeText('🚢',x,y);
+     ctx.fillStyle=color;ctx.fillText('🚢',x,y);ctx.restore();
     }
    });
   }
@@ -337,8 +311,14 @@ function draw(){
   // В режиме армии показываем именно собственный флот, а не общий счётчик
   // крейсеров всех стран. Это исключает ложное впечатление, что здесь есть свой корабль.
   if((ACT==='colonize'||ACT==='col'||ACT==='army')&&!mine)continue;
-  ctx.font='bold '+Math.min(16/scale,22)+'px sans-serif';ctx.fillStyle='#fff';
-  ctx.fillText((ACT==='colonize'||ACT==='col'||ACT==='army'?'⚓'+mine:'⚓'+(n?n:'')),r.c[0],r.c[1]);
+  const shown=(ACT==='colonize'||ACT==='col'||ACT==='army')?mine:n;
+  const shipIcons=Math.max(0,Number(shown||0)), shipGap=Math.min(12,90/Math.max(1,shipIcons))/scale, shipPx=Math.max(5,Math.min(15,90/Math.max(1,shipIcons)*.9));
+  ctx.font='bold '+(shipPx/scale)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let si=0;si<shipIcons;si++){
+   const sx=r.c[0]-(shipIcons-1)*shipGap/2+si*shipGap;
+   ctx.lineWidth=Math.max(1.2,2/scale);ctx.strokeStyle='#10243a';ctx.strokeText('🚢',sx,r.c[1]);
+   ctx.fillStyle='#fff';ctx.fillText('🚢',sx,r.c[1]);
+  }
   if((ACT==='army'||ACT==='colonize'||ACT==='col')&&mine>0&&cargo>0){
    ctx.fillStyle='#ffe28a';ctx.fillText('🪖'+cargo,r.c[0],r.c[1]+18);
   }
@@ -407,9 +387,14 @@ function mkopts(src,dst){
   }else{
    opts.innerHTML='Солдат <input id="os" type="number" min="0" max="'+m[0]+'" value="'+m[0]+'"> Танков <input id="ok2" type="number" min="0" max="'+m[1]+'" value="'+m[1]+'">';
   }
-  if(dst&&!isSea(dst)&&(S.wr.includes(own(dst))&&OCC[dst]!==S.mc))opts.innerHTML+=' Цель <select id="otk"><option value="s">солдаты</option><option value="t">танки</option></select>';
+  if(dst&&!naval&&!isSea(dst)&&(S.wr.includes(OCC[dst]!==undefined?OCC[dst]:own(dst))&&(OCC[dst]!==S.mc)))opts.innerHTML+=' Цель <select id="otk"><option value="s">солдаты</option><option value="t">танки</option></select>';
  }
- else if(ACT==='ship'){const m=(S.mys||{})[String(src)]||1,ready=Number((S.myshipready||{})[String(src)]??m);opts.innerHTML='<span>В соседнее море перейдёт 1 корабль. Доступно ходов: '+ready+' из '+m+' 🚢</span>'; }
+ else if(ACT==='ship'){
+  const m=(S.mys||{})[String(src)]||1,ready=Number((S.myshipready||{})[String(src)]??m);
+  const enemies=((S.fl||{})[String(dst)]||[]).filter(f=>f[0]!==S.mc&&(S.wr||[]).includes(f[0]));
+  if(enemies.length){opts.innerHTML='Крейсеров для атаки <input id="shipn" type="number" min="1" max="'+ready+'" value="'+ready+'"><span>Доступно: '+ready+' из '+m+' 🚢</span>';}
+  else{opts.innerHTML='<span>В соседнее море перейдёт 1 корабль. Доступно ходов: '+ready+' из '+m+' 🚢</span>';}
+ }
  for(const id in prev){const e=document.getElementById(id);if(e){const mx=parseInt(e.max);let v=parseInt(prev[id])||0;if(!isNaN(mx))v=Math.min(v,mx);e.value=v;}}
  if(!opts.innerHTML)opts.style.display='none';
  setTimeout(()=>{fit();draw();},0);
@@ -449,7 +434,7 @@ function select(k){
    else{info.textContent=T.size?'Сначала выбери свой жёлтый регион с армией.':'Нет армии, которую можно переместить.';}
    return;}
   if(k===SRC){setAct(ACT);return;}
-  if(T.has(k)){sel=k;ok.disabled=false;mkopts(SRC,k);const en=!isSea(k)&&S.wr.includes(own(k))&&OCC[k]!==S.mc;info.textContent=(ACT==='army'&&isSea(SRC)?'Высадка в регион ':ACT==='army'&&isSea(k)?'Погрузка на флот в море ':en?'⚔️ Атака на регион ':'Цель: ')+k+' — нажми «Подтвердить».';draw();}
+  if(T.has(k)){sel=k;ok.disabled=false;mkopts(SRC,k);const controller=OCC[k]!==undefined?OCC[k]:own(k),en=!isSea(k)&&S.wr.includes(controller)&&controller!==S.mc;info.textContent=(ACT==='army'&&isSea(SRC)?'Высадка в регион ':ACT==='army'&&isSea(k)?'Погрузка на флот в море ':en?'⚔️ Атака на регион ':'Цель: ')+k+' — нажми «Подтвердить».';draw();}
   else{sel=null;ok.disabled=true;info.textContent=T.size?'Сюда нельзя. Выбери жёлтый регион.':'Отсюда нет доступных целей. Нажми на исходный регион, чтобы сбросить выбор.';draw();}
   return;}
  if(T.has(k)){sel=k;ok.disabled=false;info.textContent=(NAMES[ACT]||'Цель')+': '+(typeof k==='string'?'мост '+k.slice(1):(k>NR?'море ':'регион ')+k);}
@@ -459,7 +444,7 @@ function select(k){
 ok.onclick=()=>{if(sel===null)return;let d;
  const num=id=>{const e=document.getElementById(id);if(!e)return 0;let v=Math.max(0,parseInt(e.value)||0);const mx=parseInt(e.max);if(!isNaN(mx))v=Math.min(v,mx);return v;};
  if(ACT==='army'){d={m:'army',a:SRC,t:sel,s:num('os'),k:num('ok2'),tk:(document.getElementById('otk')||{value:'s'}).value};}
- else if(ACT==='ship'){d={m:'ship',a:SRC,t:sel,n:num('on')||1};}
+ else if(ACT==='ship'){d={m:'ship',a:SRC,t:sel,n:num('shipn')||1};}
  else if(typeof sel==='string'){d={m:ACT,t:+sel.slice(1)};}
  else d={m:ACT,t:sel};
  const j=JSON.stringify({...d,_initData:tg?tg.initData:'',_auth:S.auth||''});if(tg)tg.sendData(j);else alert(j);};
