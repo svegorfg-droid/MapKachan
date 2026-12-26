@@ -4,7 +4,7 @@
 <title>Мир качана</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-html,body{margin:0;height:100%;background:#003fff;overflow:hidden;font-family:sans-serif}
+html,body{margin:0;height:100%;background:#071a2b;overflow:hidden;font-family:sans-serif}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #warToggle{display:none;position:fixed;top:10px;right:10px;z-index:5;border:0;border-radius:10px;padding:10px 12px;background:rgba(20,20,30,.92);color:#fff;font-size:14px}
 #warToggle.on{background:#a33}
@@ -177,6 +177,22 @@ const pol=D.regions.map(r=>{const pts=pol2(r);let x0=1e9,y0=1e9,x1=-1,y1=-1;for(
 const spol=(D.seas||[]).map(r=>({id:r.id,c:r.c,pts:pol2(r)}));
 const lpol=(D.land||[]).map(p=>{const pts=[];for(let i=0;i<p.length;i+=2)pts.push([p[i],p[i+1]]);return pts;});
 let OL=null;const OS=2;
+// Ненавязчивая процедурная текстура воды и суши: без изображений и изменения географии.
+function makeMapTexture(kind){
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');
+ if(kind==='water'){
+  g.strokeStyle='rgba(119,157,178,.10)';g.lineWidth=1;
+  for(let y=9;y<96;y+=19){g.beginPath();for(let x=-8;x<=104;x+=4){const yy=y+Math.sin((x+y)*.075)*2.1; if(x===-8)g.moveTo(x,yy);else g.lineTo(x,yy);}g.stroke();}
+  g.strokeStyle='rgba(2,9,20,.12)';g.lineWidth=1;
+  for(let y=18;y<96;y+=31){g.beginPath();g.moveTo(8,y);g.quadraticCurveTo(27,y-3,45,y);g.stroke();}
+ }else{
+  for(let y=5;y<96;y+=11)for(let x=5;x<96;x+=13){const v=((x*17+y*29)%7);g.fillStyle=v<3?'rgba(255,255,255,.055)':'rgba(0,0,0,.045)';g.beginPath();g.arc(x+(y%3),y+(x%4),v===0?1.5:.8,0,Math.PI*2);g.fill();}
+  g.strokeStyle='rgba(255,255,255,.025)';g.lineWidth=1;
+  for(let y=12;y<96;y+=24){g.beginPath();g.moveTo(0,y);g.lineTo(96,y+5);g.stroke();}
+ }
+ return ctx.createPattern(c,'repeat');
+}
+const WATER_TEXTURE=makeMapTexture('water'),LAND_TEXTURE=makeMapTexture('land');
 function col(id){const k=CH.indexOf(own(id));return k>=0&&S.cl[k]?S.cl[k]:'#4cb940';}
 function darken(c,f){const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c);if(!m)return 'rgba(20,60,20,.7)';return 'rgb('+[1,2,3].map(i=>parseInt(m[i],16)*f|0).join(',')+')';}
 function buildOutline(){
@@ -247,7 +263,8 @@ function path(c,pts){c.beginPath();pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.mo
  }
 function draw(){
  const SEA_ON=['ship','buyship','nuke','army','move','merchant_route'].includes(ACT),ANC=['ship','buyship'].includes(ACT);
- ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#003fff';ctx.fillRect(0,0,innerWidth,innerHeight);
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#081b2d';ctx.fillRect(0,0,innerWidth,innerHeight);
+ ctx.save();ctx.globalAlpha=.9;ctx.fillStyle=WATER_TEXTURE;ctx.fillRect(0,0,innerWidth,innerHeight);ctx.restore();
  ctx.setTransform(dpr*scale,0,0,dpr*scale,dpr*ox,dpr*oy);ctx.lineJoin='round';
  if(SEA_ON||SHOW_SEAS){
   // Моря остаются частью единого водного пространства: без отдельной заливки каждой ячейки.
@@ -259,7 +276,7 @@ function draw(){
   // Единая сеть морских границ: соседние контуры предварительно совмещены и объединены,
   // поэтому общая граница рисуется один раз, а не двумя параллельными линиями.
   ctx.beginPath();for(const line of (D.sea_borders||[])){if(!line||line.length<4)continue;ctx.moveTo(line[0],line[1]);for(let i=2;i<line.length;i+=2)ctx.lineTo(line[i],line[i+1]);}
-  ctx.lineWidth=Math.max(1.4,1.8/scale);ctx.strokeStyle=SHOW_SEAS?'rgba(174,218,238,1)':'rgba(10,30,100,1)';ctx.stroke();
+  ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=1/scale;ctx.strokeStyle=SHOW_SEAS?'rgba(119,157,178,.62)':'rgba(75,111,135,.38)';ctx.stroke();
   // Номер моря появляется на карте только после его выбора.
   if(typeof sel==='number'&&isSea(sel)){const r=SEAD[sel];if(r){ctx.font='bold '+Math.max(8,Math.min(12/scale,13))+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=1.5/scale;ctx.strokeStyle='rgba(0,0,0,.9)';ctx.fillStyle='#fff';ctx.strokeText(String(r.id),r.c[0],r.c[1]);ctx.fillText(String(r.id),r.c[0],r.c[1]);}}
  }
@@ -273,6 +290,8 @@ function draw(){
  if(OL){ctx.imageSmoothingEnabled=true;ctx.drawImage(OL,0,0,D.w,D.h);}
  for(const r of pol){
   path(ctx,r.pts);ctx.fillStyle=NK.has(r.id)?'#555':col(r.id);ctx.fill();
+  // Мягкая мелкая зернистость слегка разбивает сплошную заливку, не имитируя леса или горы.
+  ctx.save();path(ctx,r.pts);ctx.clip();ctx.globalAlpha=.72;ctx.fillStyle=LAND_TEXTURE;ctx.fillRect(r.b[0],r.b[1],r.b[2]-r.b[0],r.b[3]-r.b[1]);ctx.restore();
   const allianceStroke=allianceColor(own(r.id));
   if(allianceStroke){ctx.save();path(ctx,r.pts);ctx.globalAlpha=.18;ctx.fillStyle=allianceStroke;ctx.fill();ctx.restore();}
   const cm=COLM[r.id];
