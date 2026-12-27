@@ -263,8 +263,7 @@ function path(c,pts){c.beginPath();pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.mo
  }
 function draw(){
  const SEA_ON=['ship','buyship','nuke','army','move','merchant_route'].includes(ACT),ANC=['ship','buyship'].includes(ACT);
- ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#081b2d';ctx.fillRect(0,0,innerWidth,innerHeight);
- ctx.save();ctx.globalAlpha=.9;ctx.fillStyle=WATER_TEXTURE;ctx.fillRect(0,0,innerWidth,innerHeight);ctx.restore();
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#003fff';ctx.fillRect(0,0,innerWidth,innerHeight);
  ctx.setTransform(dpr*scale,0,0,dpr*scale,dpr*ox,dpr*oy);ctx.lineJoin='round';
  if(SEA_ON||SHOW_SEAS){
   // Моря остаются частью единого водного пространства: без отдельной заливки каждой ячейки.
