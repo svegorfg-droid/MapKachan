@@ -4,7 +4,7 @@
 <title>Мир качана</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-html,body{margin:0;height:100%;background:#071a2b;overflow:hidden;font-family:sans-serif}
+html,body{margin:0;height:100%;background:#003fff;overflow:hidden;font-family:sans-serif}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #warToggle{display:none;position:fixed;top:10px;right:10px;z-index:5;border:0;border-radius:10px;padding:10px 12px;background:rgba(20,20,30,.92);color:#fff;font-size:14px}
 #warToggle.on{background:#a33}
@@ -57,7 +57,7 @@ const NR=D.regions.length;
 const CH='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 const info=document.getElementById('info'),ok=document.getElementById('ok'),chips=document.getElementById('chips'),opts=document.getElementById('opts');
-let dpr=devicePixelRatio||1,scale=1,ox=0,oy=0,sel=null,ACT=S.m,T=new Set(),SRC=null,OPT={},SHOW_WARS=false,HIDE_MARKS=false,SHOW_SEAS=false,SHOW_UNIONS=false,FX=null,API_BUSY=false,ROUTE_SELECTION=[];
+let dpr=devicePixelRatio||1,scale=1,ox=0,oy=0,sel=null,ACT=S.m,T=new Set(),SRC=null,OPT={},SHOW_WARS=false,HIDE_MARKS=false,SHOW_SEAS=false,SHOW_UNIONS=false,FX=null,API_BUSY=false,ROUTE_SELECTION=[],REGION_SELECTION=[];
 const warToggle=document.getElementById('warToggle'),marksToggle=document.getElementById('marksToggle'),seaToggle=document.getElementById('seaToggle'),unionToggle=document.getElementById('unionToggle');
 const FLAG_IMGS={};
 const CAP=new Set(S.cap),BR=new Set(S.br),NK=new Set([...(S.nk||[]),...(S.rad||[])]),X=new Set(S.x||[]);
@@ -105,6 +105,7 @@ function stage1(a){
  if(a==='reg'||a==='start'){if(Array.isArray(S.t)&&S.t.length)return S.t.map(Number).filter(i=>own(i)==='.'&&!NK.has(i));for(let i=1;i<=NR;i++)if(own(i)==='.'&&!X.has(i)&&!NK.has(i))r.push(i);}
  else if(a==='prov')return (S.t||[]).slice();
  else if(a==='merchant_route')return (S.t||[]).map(Number);
+ else if(a==='vassal_regions')return (S.t||[]).map(Number).filter(i=>i>=1&&i<=NR);
  else if(a==='move'){if(S.mv)return r;
   if(Array.isArray(S.t)&&S.t.length)return S.t.map(Number).filter(n=>(isSea(n)||own(n)!=='.')&&!NK.has(n));
   if(!S.me)return r;D.regions[S.me-1].n.concat(LINKS[S.me]?[...LINKS[S.me]]:[]).forEach(n=>{const o=own(n);if(o==='.'||NK.has(n))return;if(o!==S.mc&&S.cb.includes(o))return;if(S.ow&&o!==S.mc)return;r.push(n);});}
@@ -177,22 +178,6 @@ const pol=D.regions.map(r=>{const pts=pol2(r);let x0=1e9,y0=1e9,x1=-1,y1=-1;for(
 const spol=(D.seas||[]).map(r=>({id:r.id,c:r.c,pts:pol2(r)}));
 const lpol=(D.land||[]).map(p=>{const pts=[];for(let i=0;i<p.length;i+=2)pts.push([p[i],p[i+1]]);return pts;});
 let OL=null;const OS=2;
-// Ненавязчивая процедурная текстура воды и суши: без изображений и изменения географии.
-function makeMapTexture(kind){
- const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');
- if(kind==='water'){
-  g.strokeStyle='rgba(119,157,178,.10)';g.lineWidth=1;
-  for(let y=9;y<96;y+=19){g.beginPath();for(let x=-8;x<=104;x+=4){const yy=y+Math.sin((x+y)*.075)*2.1; if(x===-8)g.moveTo(x,yy);else g.lineTo(x,yy);}g.stroke();}
-  g.strokeStyle='rgba(2,9,20,.12)';g.lineWidth=1;
-  for(let y=18;y<96;y+=31){g.beginPath();g.moveTo(8,y);g.quadraticCurveTo(27,y-3,45,y);g.stroke();}
- }else{
-  for(let y=5;y<96;y+=11)for(let x=5;x<96;x+=13){const v=((x*17+y*29)%7);g.fillStyle=v<3?'rgba(255,255,255,.055)':'rgba(0,0,0,.045)';g.beginPath();g.arc(x+(y%3),y+(x%4),v===0?1.5:.8,0,Math.PI*2);g.fill();}
-  g.strokeStyle='rgba(255,255,255,.025)';g.lineWidth=1;
-  for(let y=12;y<96;y+=24){g.beginPath();g.moveTo(0,y);g.lineTo(96,y+5);g.stroke();}
- }
- return ctx.createPattern(c,'repeat');
-}
-const WATER_TEXTURE=makeMapTexture('water'),LAND_TEXTURE=makeMapTexture('land');
 function col(id){const k=CH.indexOf(own(id));return k>=0&&S.cl[k]?S.cl[k]:'#4cb940';}
 function darken(c,f){const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c);if(!m)return 'rgba(20,60,20,.7)';return 'rgb('+[1,2,3].map(i=>parseInt(m[i],16)*f|0).join(',')+')';}
 function buildOutline(){
@@ -275,7 +260,7 @@ function draw(){
   // Единая сеть морских границ: соседние контуры предварительно совмещены и объединены,
   // поэтому общая граница рисуется один раз, а не двумя параллельными линиями.
   ctx.beginPath();for(const line of (D.sea_borders||[])){if(!line||line.length<4)continue;ctx.moveTo(line[0],line[1]);for(let i=2;i<line.length;i+=2)ctx.lineTo(line[i],line[i+1]);}
-  ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=1/scale;ctx.strokeStyle=SHOW_SEAS?'rgba(119,157,178,.62)':'rgba(75,111,135,.38)';ctx.stroke();
+  ctx.lineWidth=Math.max(1.4,1.8/scale);ctx.strokeStyle=SHOW_SEAS?'rgba(174,218,238,1)':'rgba(10,30,100,1)';ctx.stroke();
   // Номер моря появляется на карте только после его выбора.
   if(typeof sel==='number'&&isSea(sel)){const r=SEAD[sel];if(r){ctx.font='bold '+Math.max(8,Math.min(12/scale,13))+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=1.5/scale;ctx.strokeStyle='rgba(0,0,0,.9)';ctx.fillStyle='#fff';ctx.strokeText(String(r.id),r.c[0],r.c[1]);ctx.fillText(String(r.id),r.c[0],r.c[1]);}}
  }
@@ -289,8 +274,6 @@ function draw(){
  if(OL){ctx.imageSmoothingEnabled=true;ctx.drawImage(OL,0,0,D.w,D.h);}
  for(const r of pol){
   path(ctx,r.pts);ctx.fillStyle=NK.has(r.id)?'#555':col(r.id);ctx.fill();
-  // Мягкая мелкая зернистость слегка разбивает сплошную заливку, не имитируя леса или горы.
-  ctx.save();path(ctx,r.pts);ctx.clip();ctx.globalAlpha=.72;ctx.fillStyle=LAND_TEXTURE;ctx.fillRect(r.b[0],r.b[1],r.b[2]-r.b[0],r.b[3]-r.b[1]);ctx.restore();
   const allianceStroke=allianceColor(own(r.id));
   if(allianceStroke){ctx.save();path(ctx,r.pts);ctx.globalAlpha=.18;ctx.fillStyle=allianceStroke;ctx.fill();ctx.restore();}
   const cm=COLM[r.id];
@@ -300,6 +283,7 @@ function draw(){
   // В режиме дронов жёлтым показываем весь путь до трёх переходов;
   // выбирать целью при этом по-прежнему можно только регионы из S.t.
   if(T.has(r.id)||(ACT==='drone'&&(S.hl||[]).includes(r.id))){ctx.fillStyle='rgba(255,255,0,.5)';ctx.fill();}
+   if(ACT==='vassal_regions'&&REGION_SELECTION.includes(r.id)){ctx.fillStyle='rgba(0,190,255,.62)';ctx.fill();}
   if(r.id===SRC){ctx.fillStyle='rgba(0,160,255,.55)';ctx.fill();}
   if(r.id===sel){ctx.fillStyle='rgba(255,0,0,.55)';ctx.fill();}
   ctx.lineWidth=Math.max(.4,1/scale*.6);ctx.strokeStyle=allianceStroke||darken(col(r.id),.7);ctx.stroke();
@@ -545,13 +529,14 @@ function pick(px,py){const x=(px-ox)/scale,y=(py-oy)/scale;
  for(const r of pol)if(x>=r.b[0]&&x<=r.b[2]&&y>=r.b[1]&&y<=r.b[3]&&inPoly(x,y,r.pts))return r.id;
  if(SHOW_SEAS||['ship','buyship','nuke','army','move','merchant_route'].includes(ACT))for(const r of spol)if(inPoly(x,y,r.pts))return r.id;return null;}
 const TWO=['army','ship'];
-function setAct(a){ACT=a;sel=null;SRC=null;if(a!=='merchant_route')ROUTE_SELECTION=[];ok.disabled=true;ok.style.display=(S.m==='army_manage'&&a!=='army')?'none':'';opts.style.display='none';opts.innerHTML='';T=new Set(stage1(a));
+function setAct(a){ACT=a;sel=null;SRC=null;if(a!=='merchant_route')ROUTE_SELECTION=[];if(a!=='vassal_regions')REGION_SELECTION=[];ok.disabled=true;ok.style.display=(S.m==='army_manage'&&a!=='army')?'none':'';opts.style.display='none';opts.innerHTML='';T=new Set(stage1(a));
  let t=HELP[a]||'Выбери цель';
  if(a==='move'&&S.mv)t='Сегодня ты уже ходил. Следующий переход в следующий игровой день.';
  else if(a==='army')t='Выбери регион с армией или море с солдатами на борту. Затем выбери цель и нажми «Подтвердить».';
  else if(a==='army_manage')t='Нажми на свой регион, чтобы управлять военкоматами и распускать солдат';
  else if(a==='ship')t='Выбери море с твоим крейсером';
  else if(a==='merchant_route')t='Выбери путь по морям от отмеченного стартового моря до побережья страны-партнёра. Нажми «Подтвердить» после достижения цели.';
+ else if(a==='vassal_regions')t='Выбери несколько своих регионов для передачи вассалу. Нажатие повторно убирает регион из выбора. Сюзерену нужно оставить минимум один регион.';
  if(a!=='view'&&a!=='colonize'&&a!=='col'&&T.size===0&&!t.startsWith('Сегодня'))t=(a==='army')?'Нет армии или солдат на крейсере, которых можно переместить.':'Сейчас подходящих целей нет.';
  if((a==='colonize'||a==='col')&&T.size===0)t='';
  info.textContent=t;
@@ -682,6 +667,15 @@ function showRegionInfo(k){
 }
 function select(k){
  if(k===null)return;
+ if(ACT==='vassal_regions'){
+  if(typeof k!=='number'||!T.has(k)){info.textContent='Выбирай только подсвеченные регионы своей страны.';return;}
+  const at=REGION_SELECTION.indexOf(k);
+  if(at>=0)REGION_SELECTION.splice(at,1);else REGION_SELECTION.push(k);
+  sel=k;ok.disabled=REGION_SELECTION.length===0;
+  const labels=REGION_SELECTION.map(id=>((S.rn||{})[String(id)]||('Регион '+id))+' ('+id+')');
+  info.textContent='Выбрано регионов: '+REGION_SELECTION.length+'. Сюзерену останется '+Math.max(0,T.size-REGION_SELECTION.length)+' регионов. '+(labels.length?'Выбраны: '+labels.join(', '):'Ничего не выбрано.')+' Нажми «Подтвердить», когда закончишь.';
+  draw();return;
+ }
  if(ACT==='merchant_route'){
   if(!isSea(k)||!T.has(k)){info.textContent='Выбирай только морские регионы.';return;}
   if(ROUTE_SELECTION.length&&k===ROUTE_SELECTION[ROUTE_SELECTION.length-1]){ROUTE_SELECTION.pop();sel=ROUTE_SELECTION.length?ROUTE_SELECTION[ROUTE_SELECTION.length-1]:null;ok.disabled=!(ROUTE_SELECTION.length&&((S.re||[]).map(Number).includes(ROUTE_SELECTION[ROUTE_SELECTION.length-1])));info.textContent='Последний участок маршрута убран.';draw();return;}
@@ -712,6 +706,7 @@ function select(k){
  draw();
 }
 ok.onclick=()=>{if(sel===null)return;let d;
+ if(ACT==='vassal_regions'){if(!REGION_SELECTION.length)return;d={m:'vassal_regions',regions:REGION_SELECTION.slice()};sendMapAction(d);return;}
  if(ACT==='merchant_route'){if(!ROUTE_SELECTION.length||(S.re||[]).map(Number).indexOf(ROUTE_SELECTION[ROUTE_SELECTION.length-1])<0)return;d={m:'merchant_route',t:ROUTE_SELECTION[ROUTE_SELECTION.length-1],route:ROUTE_SELECTION.slice(),target:S.target,sid:S.sid};sendMapAction(d);return;}
  const num=id=>{const e=document.getElementById(id);if(!e)return 0;let v=Math.max(0,parseInt(e.value)||0);const mx=parseInt(e.max);if(!isNaN(mx))v=Math.min(v,mx);return v;};
  if(ACT==='army'){const regular=num('ok2'),upgraded=num('ou');d={m:'army',a:SRC,t:sel,s:num('os'),k:regular+upgraded,u:upgraded,tk:(document.getElementById('otk')||{value:'s'}).value};}
